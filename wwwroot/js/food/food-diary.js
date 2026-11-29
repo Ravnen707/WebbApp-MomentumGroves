@@ -6,8 +6,8 @@ import {isSickDay, fiberActive, fiberKnown, fiberComplete, setSickDay} from "../
 import {updateZoneDisplay, getGoals, setProgress} from "../tracking/nutrition-targets.js?v=20261118-empty-calculator";
 import {setupDrinks} from "./drinks.js";
 import {setupMealCopy} from "./meal-copy.js?v=meal-edit";
-import {setupFoodSearch} from "./food-search.js?v=meal-edit";
-import {openMealEditor} from "./meal-editor.js?v=meal-edit";
+import {setupFoodSearch} from "./food-search.js?v=nutrition-edit";
+import {openMealEditor} from "./meal-editor.js?v=nutrition-edit";
 
 const food = () => {
     const value = read(FOOD_KEY, []);

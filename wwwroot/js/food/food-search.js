@@ -92,6 +92,9 @@ function setupFoodSearch(picker, food, refresh) {
         const panel = document.querySelector('#food-recipe-customization');
         const button = document.querySelector('#food-customize-recipe');
         panel.hidden = !visible;
+        if (!visible) {
+            document.querySelector('#food-recipe-ingredient-list').replaceChildren();
+        }
         button.hidden = !selectedRecipe;
         button.textContent = visible ? 'Use standard portion' : 'Adjust ingredients';
     }
@@ -232,17 +235,16 @@ function setupFoodSearch(picker, food, refresh) {
                 item.grams = grams;
                 nutrition.textContent = nutritionSummary(item);
             });
-            if (item.entryMode === 'recipe' || item.entryMode === 'recipe-custom') {
-                const edit = document.createElement('button');
-                edit.type = 'button';
-                edit.className = 'btn secondary';
-                edit.textContent = 'Adjust recipe';
-                edit.addEventListener('click', () => {
-                    adjustingItem = item;
-                    choose(item);
-                });
-                row.insertBefore(edit, row.lastElementChild);
-            }
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'btn secondary';
+            edit.textContent = 'Edit nutrition';
+            edit.setAttribute('aria-label', `Edit nutrition for ${item.name}`);
+            edit.addEventListener('click', () => {
+                adjustingItem = item;
+                choose(item);
+            });
+            row.insertBefore(edit, row.lastElementChild);
             list.append(row);
         }
         setText('#food-ingredient-count', `${ingredients.length} added`);
@@ -250,10 +252,11 @@ function setupFoodSearch(picker, food, refresh) {
 
 
     function choose(item) {
+        addButton.textContent = adjustingItem ? 'Update ingredient' : 'Add to meal';
         selectedUnit = item.unit || 'g';
         form.hidden = false;
         form.elements.namedItem('name').value = item.name ?? '';
-        form.elements.namedItem('grams').value = round2(item.grams ?? 100);
+        form.elements.namedItem('grams').value = adjustingItem ? item.grams : round2(item.grams ?? 100);
         selectedRecipe = (item.entryMode === 'recipe' || item.entryMode === 'recipe-custom')
             ? {...item, entryMode: 'recipe'} : null;
         customizedRecipeIngredients = null;
@@ -276,10 +279,11 @@ function setupFoodSearch(picker, food, refresh) {
                 ? 'Total nutrition' : 'Nutrition for selected amount';
         }
         for (const key of fields) {
-            const value = currentMode === 'search'
+            const value = currentMode === 'search' && !adjustingItem
                 ? selectedFoodPer100[key] == null ? null : selectedFoodPer100[key] * Number(item.grams || 100) / 100
                 : item[key];
-            form.elements.namedItem(key).value = value == null || !Number.isFinite(Number(value)) ? '' : round2(value);
+            form.elements.namedItem(key).value = value == null || !Number.isFinite(Number(value))
+                ? '' : adjustingItem ? value : round2(value);
         }
         currentSource = ({'Manuel registrering': 'Manual entry', 'Mine opskrifter': 'My Recipes',
             'Mine fødevarer': 'My Foods'})[item.source] || item.source || 'Manual entry';
@@ -306,7 +310,7 @@ function setupFoodSearch(picker, food, refresh) {
             form.elements.namedItem('grams').readOnly = true;
             setRecipeCustomizationVisible(true);
             renderRecipeCustomization();
-        } else {
+        } else if (!adjustingItem) {
             recalculate();
         }
         form.scrollIntoView({behavior: 'smooth', block: 'nearest'});
@@ -348,6 +352,16 @@ function setupFoodSearch(picker, food, refresh) {
             } else if (Array.isArray(item.ingredientItems) && item.ingredientItems.length) {
                 ingredients = item.ingredientItems.map(entry => ({...entry}));
                 renderSummary();
+            } else if (edit) {
+                const {id, date, type, notes, ingredients: description, ...ingredient} = item;
+                ingredients = [{
+                    ...ingredient,
+                    carbs: ingredient.carbs ?? 0,
+                    ...(description ? {description} : {})
+                }];
+                renderSummary();
+                adjustingItem = ingredients[0];
+                choose(adjustingItem);
             } else {
                 choose(item);
             }
@@ -362,7 +376,7 @@ function setupFoodSearch(picker, food, refresh) {
     document.querySelector('#food-manual').addEventListener('click', () => {
         adjustingItem = null;
         choose({
-            name: search.value.trim() || 'Ny madvare',
+            name: search.value.trim() || 'New food',
             grams: 100,
             source: 'Manual entry',
             kcal: null, protein: null, carbs: null, fat: null, fiber: null
@@ -375,7 +389,12 @@ function setupFoodSearch(picker, food, refresh) {
                 return;
             }
             const grams = number('grams');
-            const value = parseDecimal(form.elements.namedItem(key).value);
+            const raw = form.elements.namedItem(key).value;
+            if (key === 'fiber' && raw.trim() === '') {
+                selectedFoodPer100[key] = null;
+                return;
+            }
+            const value = parseDecimal(raw);
             if (grams > 0 && Number.isFinite(value) && value >= 0) {
                 selectedFoodPer100[key] = value * 100 / grams;
             }
@@ -437,8 +456,10 @@ function setupFoodSearch(picker, food, refresh) {
             warning.textContent = 'Check the name, grams and all four nutritional values.';
             return;
         }
+        const updatingIngredient = adjustingItem !== null;
         if (adjustingItem) {
-            ingredients[ingredients.indexOf(adjustingItem)] = item;
+            const index = ingredients.indexOf(adjustingItem);
+            ingredients[index] = {...item, ...(adjustingItem.description ? {description: adjustingItem.description} : {})};
             adjustingItem = null;
         } else {
             ingredients.push(item);
@@ -454,7 +475,7 @@ function setupFoodSearch(picker, food, refresh) {
         setRecipeCustomizationVisible(false);
         search.value = '';
         results.replaceChildren();
-        status.textContent = `${item.name} added. Search for the next ingredient.`;
+        status.textContent = updatingIngredient ? `${item.name} updated.` : `${item.name} added. Search for the next ingredient.`;
         renderSummary();
         search.focus();
     });
@@ -588,7 +609,7 @@ function setupFoodSearch(picker, food, refresh) {
             id: editingEntry?.id ?? crypto.randomUUID(), date: editingEntry?.date ?? picker.value, name, type: 'food',
                 grams,
             notes: document.querySelector('#food-meal-notes').value.trim(),
-            ingredients: all.map(entry => `${entry.name} (${fmt(entry.grams)} ${entry.unit || 'g'})`).join(', '),
+            ingredients: all.map(entry => entry.description || `${entry.name} (${fmt(entry.grams)} ${entry.unit || 'g'})`).join(', '),
             ingredientItems: all,
             ...(grams > 0 ? {per100g: Object.fromEntries(fields.map(key => [key,
                 sum(key) === null ? null : sum(key) * 100 / grams]))} : {}),
