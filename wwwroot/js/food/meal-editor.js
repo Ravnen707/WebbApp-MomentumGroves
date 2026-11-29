@@ -1,5 +1,5 @@
 import {FOOD_KEY, write} from "../core/storage.js";
-import {openEntryEditor} from "./edit-meal.js?v=meal-edit";
+import {openEntryEditor} from "./edit-meal.js?v=nutrition-precision";
 
 export function openMealEditor(item, openFoodModal, food, refresh) {
     if (item.type !== 'drink') {
