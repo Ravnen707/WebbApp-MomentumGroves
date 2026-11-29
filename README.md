@@ -83,8 +83,8 @@ Achievement design should encourage sustainable habits. Avoid rewarding extreme 
 - **Custom food library** — Manage foods with nutrition values per 100 g or 100 ml. The library lists the newest entries first, loads 10 items at a time, and searches across the full library.
 - **Recipes** — Combine custom foods with ingredient quantities and a configurable meal weight, then select saved recipes in the Food Diary.
 - **Drinks** — Search Open Food Facts, enter a quantity in ml, and review or edit the nutritional values before saving.
-- **Nutrition targets** — The Health & Nutrition Calculator sets daily targets. Sick days are excluded from target assessment and the seven-day balance. Cheat days still count toward the balance.
-- **Weight Progress** — Log or correct a weigh-in or mark the selected date as not weighed. Review weight history, trends, and goals.
+- **Nutrition targets** — The Health & Nutrition Calculator sets daily targets and supports maintenance with a zero calorie deficit. Use **Calculation test** to try example values without saving them. Sick days are excluded from target assessment and the seven-day balance. Cheat days still count toward the balance.
+- **Weight Progress** — Log or correct a weigh-in or mark the selected date as not weighed. Review weight history, trends, and goals. To show BMI from your latest weigh-in, enable **Include BMI** in the Health & Nutrition Calculator and save.
 - **Training** — Manage programme groups, select a group for the Dashboard, and review training history. A checkbox shows whether the programme was completed during the selected Monday-to-Sunday week. Checking it saves the selected date to training history. For example, selecting Sunday on a Monday logs the workout in the previous week. Completed programmes stay checked for their week after restarting the app.
 - **Admin** — Install and update the DTU Frida food composition database.
 
