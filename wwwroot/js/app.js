@@ -1,9 +1,10 @@
 import {initializeData, pendingSave, showDataError} from './core/storage.js';
 import {setupDatePicker} from './core/selected-date.js';
-import {drawChart, renderCalorieBalance, renderHome} from './home/dashboard.js?v=selected-date';
-import {renderFood} from './food/food-diary.js?v=meal-edit';
+import {drawChart, renderCalorieBalance, renderHome} from './home/dashboard.js?v=personalised-nutrition-ranges';
+import {renderFood} from './food/food-diary.js?v=personalised-nutrition-ranges';
 import {renderTraining} from './tracking/training-programs.js?v=selected-date';
-import {renderCalculator} from './tracking/nutrition-targets.js?v=20261118-empty-calculator';
+import {renderCalculator} from './tracking/nutrition-targets.js?v=personalised-nutrition-ranges';
+import {renderNutritionRanges} from './tracking/nutrition-ranges.js?v=personalised-nutrition-ranges';
 
 function setupNavigation() {
     document.querySelectorAll('nav a').forEach(link => {
@@ -15,7 +16,10 @@ function setupNavigation() {
 
 function setupInfoDialogs() {
     document.querySelectorAll('[data-open-nutrition-zones]').forEach(button => {
-        button.addEventListener('click', () => document.querySelector('#nutrition-zones-dialog')?.showModal());
+        button.addEventListener('click', () => {
+            renderNutritionRanges();
+            document.querySelector('#nutrition-zones-dialog')?.showModal();
+        });
     });
     document.querySelectorAll('[data-open-meals]').forEach(button => {
         button.addEventListener('click', () => document.querySelector('#home-meals-dialog')?.showModal());

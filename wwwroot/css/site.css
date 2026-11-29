@@ -177,7 +177,14 @@ nav a:hover, nav a.active {
 
 .dashboard-nutrition .stat {
     font-size: clamp(27px, 3vw, 34px);
-    white-space: normal;
+    overflow: clip;
+}
+
+.dashboard-nutrition .stat-value {
+    display: inline-block;
+    width: max-content;
+    transform: scale(var(--stat-scale, 1));
+    transform-origin: left bottom;
 }
 
 .dashboard-nutrition .stat small {
@@ -1067,6 +1074,17 @@ button:focus-visible, a:focus-visible {
 .modal-heading {
     display: flex;
     justify-content: flex-end;
+}
+
+.nutrition-zones-header {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.nutrition-zones-header h2 {
+    margin: 0;
 }
 
 .modal-x {
