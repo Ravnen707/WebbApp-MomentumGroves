@@ -35,6 +35,9 @@
   <ItemGroup>
     <Folder Include="Controllers\MobileApp\" />
     <Folder Include="Helpers\" />
+    <Folder Include="Migration\MigrationRoot\" />
+    <Folder Include="Migration\SqlMigration\" />
+    <Folder Include="Migration\TrainingImages\" />
   </ItemGroup>
 
 </Project>
