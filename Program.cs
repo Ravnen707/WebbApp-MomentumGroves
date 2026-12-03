@@ -3,6 +3,7 @@ using MomentumGroves.Data;
 using MomentumGroves.Service;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using MomentumGroves.Repositories;
+using MomentumGroves.Configuration;
 
 MomentumGroves.Helper.DotEnvLoader.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 var migrate = args.FirstOrDefault() == "migrate-sqlite";
@@ -14,45 +15,10 @@ if (migrate)
     return;
 }
 
-builder.Services.AddControllersWithViews();
-builder.Services.AddMemoryCache();
-builder.Services.AddSingleton(services => new PersonalDatabase(
-    Path.Combine(services.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "src", "Data"),
-    services.GetRequiredService<IConfiguration>().GetConnectionString("Supabase"),
-    services.GetRequiredService<IConfiguration>().GetValue<bool>("MobileDataApi:Enabled"),
-    allowImplicitSqliteCreation: false));
-builder.Services.AddSingleton<DatabaseInitializationService>();
-builder.Services.AddSingleton<AdminTechnicalStatusService>();
-builder.Services.AddScoped<MomentumGroves.Service.DrinkService>();
-builder.Services.AddScoped<MomentumGroves.Service.FoodService>();
-builder.Services.AddScoped<MomentumGroves.Service.MobileFoodSyncService>();
-builder.Services.AddScoped(services => new MobileFoodSyncRepository(
-    services.GetRequiredService<PersonalDatabase>()));
-builder.Services.AddSingleton(services => new FoodLibraryService(
-    services.GetRequiredService<PersonalDatabase>(),
-    services.GetRequiredService<ILogger<FoodLibraryService>>()));
-builder.Services.AddSingleton(services => new MomentumDataService(
-    services.GetRequiredService<PersonalDatabase>(),
-    services.GetRequiredService<ILogger<MomentumDataService>>()));
-builder.Services.AddHttpClient<SupabaseTrainingImageStore>(client => client.Timeout = TimeSpan.FromSeconds(20))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-builder.Services.AddSingleton(services => new TrainingImageService(
-    services.GetRequiredService<IWebHostEnvironment>(),
-    services.GetRequiredService<PersonalDatabase>().UsesPostgres
-        ? services.GetRequiredService<SupabaseTrainingImageStore>() : null));
-builder.Services.AddHttpClient<MomentumGroves.Service.FridaUpdateService>(client =>
-{
-    client.Timeout = TimeSpan.FromMinutes(3);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("MomentumGroves/1.0 (Frida dataset administration)");
-});
-builder.Services.AddHttpClient("openfoodfacts", client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(15);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd(
-        "MomentumGroves/0.1 (personal nutrition diary; contact: local development)");
-});
-builder.Services.AddHttpClient();
+builder.Services.AddApplicationServices();
+
 var app = builder.Build();
+
 if (migrateImages)
 {
     Environment.ExitCode = await TrainingImageMigration.RunAsync(app.Services, args[1..]);
