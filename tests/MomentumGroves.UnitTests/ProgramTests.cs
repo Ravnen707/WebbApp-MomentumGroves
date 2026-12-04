@@ -1,0 +1,121 @@
+using System.Net;
+using System.Reflection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using MomentumGroves.Data;
+using MomentumGroves.Service;
+using MomentumGroves.Tests.Services;
+
+namespace MomentumGroves.Tests;
+
+[TestFixture, NonParallelizable]
+public sealed class ProgramTests : DatabaseServiceTests
+{
+    private string _originalDirectory = null!;
+    private int _originalExitCode;
+
+    /// <summary>
+    /// Runs each entry point from the isolated workspace so it cannot load a developer's dotenv file.
+    /// </summary>
+    [SetUp]
+    public void IsolateStartup()
+    {
+        _originalDirectory = Directory.GetCurrentDirectory();
+        _originalExitCode = System.Environment.ExitCode;
+        Directory.SetCurrentDirectory(Environment.ContentRootPath);
+    }
+
+    /// <summary>
+    /// Restores the process settings changed by the entry point before the fixture deletes the workspace.
+    /// </summary>
+    [TearDown]
+    public void RestoreProcessSettings()
+    {
+        Directory.SetCurrentDirectory(_originalDirectory);
+        System.Environment.ExitCode = _originalExitCode;
+    }
+
+    /// <summary>
+    /// Verifies that startup serves diary data when the local databases are ready and reports setup when they are missing.
+    /// </summary>
+    /// <param name="initialized">Whether the temporary databases have been initialized.</param>
+    /// <param name="expectedStatus">The HTTP status expected from the diary data endpoint.</param>
+    /// <returns>A task that completes after the response is checked and the host is disposed.</returns>
+    [TestCase(true, HttpStatusCode.OK)]
+    [TestCase(false, HttpStatusCode.ServiceUnavailable)]
+    public async Task Startup_DiaryApiReflectsLocalDatabaseStatus(bool initialized, HttpStatusCode expectedStatus)
+    {
+        if (initialized)
+        {
+            using var database = new PersonalDatabase(DataPath(""));
+            new DatabaseInitializationService(database).InitializeLocalDatabases();
+        }
+
+        await using var application = new StartupFactory(Environment.ContentRootPath);
+        using var client = application.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+        using var response = await client.GetAsync("/api/momentum-data");
+
+        Assert.That(response.StatusCode, Is.EqualTo(expectedStatus));
+        if (initialized)
+        {
+            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/json"));
+        }
+        else
+        {
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("Create the local databases"));
+        }
+    }
+
+    /// <summary>
+    /// Verifies that each migration command returns its usage error before starting the website or touching a database.
+    /// </summary>
+    /// <param name="command">The migration command invoked without its required arguments.</param>
+    [TestCase("migrate-sqlite")]
+    [TestCase("migrate-training-images")]
+    public void EntryPoint_MigrationWithoutArguments_ReturnsUsageError(string command)
+    {
+        var entryPoint = typeof(PersonalDatabase).Assembly.EntryPoint!;
+        System.Environment.ExitCode = 0;
+
+        entryPoint.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [new[] { command }], null);
+
+        Assert.That(System.Environment.ExitCode, Is.EqualTo(2));
+        Assert.That(Directory.EnumerateFiles(DataPath("")), Is.Empty);
+    }
+
+    /// <summary>
+    /// Starts the real application with local settings and a test transport.
+    /// </summary>
+    /// <param name="contentRoot">The temporary directory that contains all startup test data.</param>
+    private sealed class StartupFactory(string contentRoot) : WebApplicationFactory<PersonalDatabase>
+    {
+        /// <summary>
+        /// Sets the environment before the entry point builds the host to suppress browser launch.
+        /// </summary>
+        /// <param name="builder">The host builder used to start the application.</param>
+        /// <returns>The running test host.</returns>
+        protected override IHost CreateHost(IHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+            return base.CreateHost(builder);
+        }
+
+        /// <summary>
+        /// Points the application at the temporary data directory and disables external storage configuration.
+        /// </summary>
+        /// <param name="builder">The builder used to configure the test website.</param>
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseContentRoot(contentRoot);
+            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ConnectionStrings:Supabase"] = null, ["MobileSync:Port"] = null }));
+        }
+    }
+}
