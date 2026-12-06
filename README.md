@@ -979,7 +979,11 @@ Manage custom foods and their nutritional values.
 
 ### Food Library — My Recipes
 
-Create reusable recipes for the Food Diary.
+Create reusable recipes for the Food Diary. Add ingredients from My Foods or select **+ Manual** to enter the recipe name, amount and total nutrition. For a burger with published nutrition, enter one piece and its nutrition. Select **Apply nutrition** to fill in the recipe name, then save the recipe.
+
+Saved recipes show the 10 most recently created first. Select **Load more** to see the next 10.
+
+Database initialization creates the `ManualRecipeIngredients` table in SQLite and PostgreSQL for recipe-specific nutrition. Existing recipe and ingredient rows require no data migration.
 
 <p>
 <img width="1656" alt="Food library my recipes create reusable recipes for the food diary" src="https://github.com/user-attachments/assets/5dd727b4-3875-43ef-84d8-91bbd5f5f77e" />

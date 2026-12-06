@@ -1,6 +1,6 @@
 import {ingredientRow, nutritionSummary, roundFoodAmount as round2} from "./ingredient-row.js?v=diary-units";
 import {amountByUnit, foodUnit, unitLabel} from "./food-amount.js";
-import {formatNutritionInput, limitNutritionInputPrecision} from "./nutrition-inputs.js";
+import {formatNutritionInput, limitNutritionInputPrecision, readManualIngredient} from "./nutrition-inputs.js?v=manual-ingredients";
 import {FOOD_KEY, write} from "../core/storage.js";
 import {parseDecimal, fmt, setText} from "../core/utils.js";
 import {setupServingMeal} from "./serving-meal.js?v=my-servings";
@@ -86,6 +86,10 @@ function setupFoodSearch(picker, food, refresh) {
     function activeIngredient() {
         if (form.hidden) {
             return null;
+        }
+        if (currentMode === 'manual' && !adjustingItem) {
+            const item = readManualIngredient(form);
+            return item && {...item, source: 'Manual entry', entryMode: 'manual'};
         }
         const name = form.elements.namedItem('name').value.trim();
         const grams = number('grams');
