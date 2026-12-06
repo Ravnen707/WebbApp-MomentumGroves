@@ -895,7 +895,7 @@ Date selection, nutrition ranges, nutrient filters and recent meals.
 
 ### Food Diary
 
-Daily nutrition, drinks, meals and previous entries.
+Daily nutrition, drinks, meals and previous entries. Use **Selected date** to choose which day to view or log.
 
 <p>
 <img width="1887" alt="Food diary daily nutrition drinks and meals" src="https://github.com/user-attachments/assets/8d271d85-a376-42f9-b1b2-485d93bed110" /><br>
