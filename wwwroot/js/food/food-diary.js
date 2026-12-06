@@ -3,7 +3,7 @@ import {fmt, esc, setText, setHTML} from "../core/utils.js";
 import {selectDate, selectedDate} from "../core/selected-date.js";
 import {isCheatDay, setCheatDay} from "../tracking/cheat-days.js";
 import {isSickDay, fiberActive, fiberKnown, fiberComplete, setSickDay} from "../tracking/sick-days.js";
-import {updateZoneDisplay, getGoals, setProgress} from "../tracking/nutrition-targets.js?v=personalised-nutrition-ranges";
+import {updateZoneDisplay, getGoals, setProgress} from "../tracking/nutrition-targets.js?v=dated-targets";
 import {setupDrinks} from "./drinks.js?v=nutrition-precision";
 import {setupMealCopy} from "./meal-copy.js?v=meal-edit";
 import {setupFoodSearch} from "./food-search.js?v=typed-search";
@@ -25,7 +25,7 @@ function renderFood() {
     const openFoodModal = setupFoodSearch(picker, food, update);
     function update() {
         picker.value = selectedDate();
-        const t = totals(picker.value), g = getGoals(), items = food().filter(x => x.date === picker.value);
+        const t = totals(picker.value), g = getGoals(picker.value), items = food().filter(x => x.date === picker.value);
         const sick = isSickDay(picker.value);
         const cheat = isCheatDay(picker.value);
         document.querySelector('#cheat-day')?.closest('.cheat-day-panel')?.classList.toggle('cheat-day-active', cheat);

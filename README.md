@@ -953,7 +953,9 @@ Training programmes, exercise picture selection and training progress.
 
 ### Health & Nutrition Calculator
 
-Calculate daily nutrition targets.
+Calculate daily nutrition targets. Use **Selected date** to choose when new targets take effect, then save the calculation. The Food Diary, dashboard and seven-day balance use the target saved for each date. Saving twice for the same date replaces that day's target. An already scheduled later change still starts on its saved date.
+
+If you already had saved targets, the app keeps them as the baseline for dates before your first dated change. Targets overwritten before this feature cannot be recovered automatically.
 
 <p>
 <img width="1660" alt="Health nutrition calculator calculate daily targets" src="https://github.com/user-attachments/assets/0dc5b2ad-1328-482a-a9c4-26a5837f0a6d" />

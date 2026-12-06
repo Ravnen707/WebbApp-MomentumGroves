@@ -1,3 +1,3 @@
-import {renderCalculationTest} from './nutrition-targets.js?v=personalised-nutrition-ranges';
+import {renderCalculationTest} from './nutrition-targets.js?v=dated-targets';
 
 renderCalculationTest();
