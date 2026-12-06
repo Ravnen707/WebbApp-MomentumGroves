@@ -969,7 +969,7 @@ Weight logging, goals, trend chart and weigh-in history.
 <img width="1865" alt="Weight progress weight history" src="https://github.com/user-attachments/assets/d46fcfa0-6cee-4699-b45d-34932009342e" />
 </p>
 
-### Food Library — My Ingredients
+### Food Library — My Foods
 
 Manage custom foods and their nutritional values.
 
@@ -993,7 +993,7 @@ Database initialization creates the `ManualRecipeIngredients` table in SQLite an
 
 Create a reusable serving by selecting a saved ingredient measured in grams or a saved recipe with a known meal weight. If every recipe ingredient is measured in grams, the diary also uses their combined weight when no finished weight is set. Give the serving a name, enter its fixed weight in grams, and review the nutrition for one serving before saving.
 
-In Food Diary, open **Add food or meal**, select **Servings**, and choose the quantity consumed. Edit a diary entry to change its count. The entry uses its original name, weight, and nutrition per serving when edited or copied. New registrations use the current source values. If an ingredient or recipe is deleted, choose a replacement source in My Servings or delete the unavailable definition.
+In Food Diary, open **Add food or meal**, select **Servings**, choose a quantity and select **Add to meal**. You can add other servings, foods or recipes before saving the meal as one diary entry. Edit the meal to change the number of servings. Each serving keeps its original name, weight and nutrition per serving when edited or copied. New selections use the current source values. If a food or recipe is deleted, choose a replacement source in My Servings or delete the unavailable definition.
 
 SQLite and PostgreSQL create the `Servings` table automatically through the existing library initialization. The table stores the name, weight, and source reference. The SQLite-to-PostgreSQL migration copies serving definitions and diary history when present, and accepts older snapshots without the table.
 

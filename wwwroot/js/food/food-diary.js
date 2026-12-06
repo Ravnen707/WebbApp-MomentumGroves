@@ -6,8 +6,8 @@ import {isSickDay, fiberActive, fiberKnown, fiberComplete, setSickDay} from "../
 import {updateZoneDisplay, getGoals, setProgress} from "../tracking/nutrition-targets.js?v=personalised-nutrition-ranges";
 import {setupDrinks} from "./drinks.js?v=nutrition-precision";
 import {setupMealCopy} from "./meal-copy.js?v=meal-edit";
-import {setupFoodSearch} from "./food-search.js?v=my-servings";
-import {formatMealAmount} from "./food-amount.js";
+import {setupFoodSearch} from "./food-search.js?v=typed-search";
+import {formatMealAmount} from "./food-amount.js?v=combined-meals";
 import {openMealEditor} from "./meal-editor.js?v=nutrition-precision";
 
 const food = () => {
