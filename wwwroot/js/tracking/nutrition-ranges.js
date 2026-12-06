@@ -1,4 +1,4 @@
-import {getNutritionRanges} from "./nutrition-targets.js?v=dated-targets";
+import {getNutritionRanges} from "./nutrition-targets.js?v=body-fat-estimate";
 
 const format = value => value.toLocaleString('en-GB', {maximumFractionDigits: 0});
 

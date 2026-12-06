@@ -1,3 +1,3 @@
-import {renderCalculationTest} from './nutrition-targets.js?v=dated-targets';
+import {renderCalculationTest} from './nutrition-targets.js?v=body-fat-estimate';
 
 renderCalculationTest();

@@ -12,7 +12,7 @@ import {
     updateZoneDisplay,
     getGoals,
     setProgress
-} from "../tracking/nutrition-targets.js?v=dated-targets";
+} from "../tracking/nutrition-targets.js?v=body-fat-estimate";
 import {food, totals} from "../food/food-diary.js?v=selected-date";
 import {formatMealAmount} from "../food/food-amount.js";
 

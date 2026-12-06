@@ -953,7 +953,9 @@ Training programmes, exercise picture selection and training progress.
 
 ### Health & Nutrition Calculator
 
-Calculate daily nutrition targets. Use **Selected date** to choose when new targets take effect, then save the calculation. The Food Diary, dashboard and seven-day balance use the target saved for each date. Saving twice for the same date replaces that day's target. An already scheduled later change still starts on its saved date.
+Calculate daily nutrition targets. Enter a daily calorie deficit in kcal, or enter **0** for maintenance. Use **Selected date** to choose when new targets take effect, then save the calculation. The Food Diary, dashboard and seven-day balance use the target saved for each date. Saving twice for the same date replaces that day's target. An already scheduled later change still starts on its saved date.
+
+Enter an optional body-fat percentage to estimate the initial rate of weight loss in kg/week. The estimate uses the starting fat mass to calculate the energy density of weight change. [Hall's body-composition model](https://pmc.ncbi.nlm.nih.gov/articles/PMC2376744/)
 
 If you already had saved targets, the app keeps them as the baseline for dates before your first dated change. Targets overwritten before this feature cannot be recovered automatically.
 

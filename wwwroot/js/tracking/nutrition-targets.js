@@ -5,6 +5,11 @@ import {selectedDate} from "../core/selected-date.js";
 import {isCheatDay} from "./cheat-days.js";
 import {isSickDay, fiberActive, fiberComplete} from "./sick-days.js";
 const ZONE_COLORS = {low: '#F2C94C', good: '#A6DA7E', high: '#F2C94C', over: '#FF1111', cheat: '#FFA500'};
+const daysPerWeek = 7;
+const kilocalorieToMegajoules = 0.004184;
+const forbesLeanMassCoefficient = 10.4;
+const fatEnergyDensity = 39.5;
+const leanEnergyDensity = 7.6;
 
 function nutritionZone(value, limits) {
     if (value < limits.low) {
@@ -61,6 +66,17 @@ function updateZoneDisplay(key, value, goal, date, prefix) {
 
 const getProfile = () => read(PROFILE_KEY, {});
 
+function estimateWeeklyWeightLoss(weight, bodyFatPercent, dailyDeficit) {
+    if (!Number.isFinite(bodyFatPercent) || bodyFatPercent < 0.1 || bodyFatPercent > 99.9) {
+        return null;
+    }
+
+    const fatMass = weight * bodyFatPercent / 100;
+    const fatShareOfWeightLoss = fatMass / (fatMass + forbesLeanMassCoefficient);
+    const energyDensity = fatShareOfWeightLoss * fatEnergyDensity + (1 - fatShareOfWeightLoss) * leanEnergyDensity;
+    return dailyDeficit * daysPerWeek * kilocalorieToMegajoules / energyDensity;
+}
+
 function calculate(profile) {
     const p = {...profile};
     for (const key of ['weight', 'targetWeight', 'height', 'age', 'trainingDays', 'deficit', 'proteinFactor', 'fatPercent']) {
@@ -71,7 +87,7 @@ function calculate(profile) {
         || !Number.isFinite(p.height) || p.height < 100 || p.height > 250
         || !Number.isInteger(p.age) || p.age < 18 || p.age > 110 || !['male', 'female'].includes(p.sex)
         || !Number.isInteger(p.trainingDays) || p.trainingDays < 0 || p.trainingDays > 7
-        || ![0, 300, 500, 700].includes(p.deficit)
+        || !Number.isFinite(p.deficit) || p.deficit < 0
         || !Number.isFinite(p.proteinFactor) || p.proteinFactor < 0.8 || p.proteinFactor > 2.5
         || !Number.isFinite(p.fatPercent) || p.fatPercent < 15 || p.fatPercent > 45) {
         return null;
@@ -84,7 +100,9 @@ function calculate(profile) {
     const fat = Math.round(kcal * p.fatPercent / 100 / 9);
     const carbs = Math.round((kcal - protein * 4 - fat * 9) / 4);
     if (kcal < 1200 || carbs < 0) return null;
-    return {bmr: Math.round(bmr), factor, maintenance, kcal, protein, fat, carbs, weeklyLoss: p.deficit * 7 / 7700};
+    const dailyDeficit = maintenance - kcal;
+    const weeklyLoss = estimateWeeklyWeightLoss(p.weight, p.bodyFatPercent, dailyDeficit);
+    return {bmr: Math.round(bmr), factor, maintenance, kcal, protein, fat, carbs, dailyDeficit, weeklyLoss};
 }
 
 const emptyGoals = {kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0};
@@ -184,7 +202,7 @@ function setupCalculator(test = false) {
         for (const [key, value] of Object.entries(saved)) {
             const el = form.elements.namedItem(key);
             if (!el) continue;
-            if (el.type === 'checkbox') el.checked = Boolean(value); else el.value = String(value);
+            if (el.type === 'checkbox') el.checked = Boolean(value); else el.value = String(value ?? '');
         }
         text('calculator-message', '');
         update();
@@ -201,7 +219,8 @@ function setupCalculator(test = false) {
             includeBmi: form.elements.namedItem('includeBmi').checked,
             includeTraining: form.elements.namedItem('includeTraining').checked,
             trainingDays: parseDecimal(d.get('trainingDays')),
-            deficit: parseDecimal(d.get('deficit')),
+            deficit: form.elements.namedItem('deficit').valueAsNumber,
+            bodyFatPercent: form.elements.namedItem('bodyFatPercent').valueAsNumber || null,
             proteinFactor: parseDecimal(d.get('proteinFactor')),
             fatPercent: parseDecimal(d.get('fatPercent'))
         };
@@ -229,10 +248,12 @@ function setupCalculator(test = false) {
         text('calc-protein', `${fmt(result.protein)} g`);
         text('calc-carbs', `${fmt(result.carbs)} g`);
         text('calc-fat', `${fmt(result.fat)} g`);
-        text('calc-loss', `${result.weeklyLoss.toLocaleString('en-GB', {maximumFractionDigits: 2})} kg/week`);
+        const weeklyLoss = result.weeklyLoss;
+        text('calc-loss', weeklyLoss === null ? '—' :
+            `${weeklyLoss.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2})} kg/week`);
         const activity = p.includeTraining ? `${p.trainingDays} training sessions/week` : 'Sedentary';
         const factor = result.factor.toLocaleString('en-GB', {maximumFractionDigits: 2});
-        text('calc-explanation', `${activity} · activity factor ${factor} · ${p.deficit} kcal deficit`);
+        text('calc-explanation', `${activity} · activity factor ${factor} · ${fmt(result.dailyDeficit)} kcal deficit`);
         const macroKcal = [result.protein * 4, result.carbs * 4, result.fat * 9],
             sum = macroKcal.reduce((a, b) => a + b, 0);
         ['protein', 'carbs', 'fat'].forEach((k, i) => {

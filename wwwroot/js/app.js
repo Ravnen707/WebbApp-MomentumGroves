@@ -1,10 +1,10 @@
 import {initializeData, pendingSave, showDataError} from './core/storage.js';
 import {setupDatePicker} from './core/selected-date.js';
-import {drawChart, renderCalorieBalance, renderHome} from './home/dashboard.js?v=dated-targets';
-import {renderFood} from './food/food-diary.js?v=dated-targets';
+import {drawChart, renderCalorieBalance, renderHome} from './home/dashboard.js?v=body-fat-estimate';
+import {renderFood} from './food/food-diary.js?v=body-fat-estimate';
 import {renderTraining} from './tracking/training-programs.js?v=selected-date';
-import {renderCalculator} from './tracking/nutrition-targets.js?v=dated-targets';
-import {renderNutritionRanges} from './tracking/nutrition-ranges.js?v=dated-targets';
+import {renderCalculator} from './tracking/nutrition-targets.js?v=body-fat-estimate';
+import {renderNutritionRanges} from './tracking/nutrition-ranges.js?v=body-fat-estimate';
 
 function setupNavigation() {
     document.querySelectorAll('nav a').forEach(link => {
