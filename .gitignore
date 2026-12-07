@@ -65,6 +65,7 @@ Properties/launchSettings.json
 
 # Personal exports, uploads, backups, archives, and downloaded datasets
 backups/
+/Backups/
 exports/
 uploads/
 private/

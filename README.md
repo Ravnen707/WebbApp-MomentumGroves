@@ -295,6 +295,12 @@ The dry run verifies the copy and rolls back schema and data changes. Review the
 
 `.gitignore` excludes `.db` files, SQLite journal/sidecar files, and backups. Keep local databases private, and back up your own data before making schema changes. Never commit your personal database files.
 
+### Automatic Supabase data backup
+
+When the web app uses Supabase, it creates `Backups/momentum-backup.db` under the application's content root in the background if the file is missing or at least 24 hours old. While the app is running it refreshes the backup every 24 hours. If a refresh fails, the app logs the failure, keeps the previous backup and retries after 24 hours or on the next startup if the backup is overdue. The `Backups` directory is excluded from Git.
+
+Each backup copies the seven personal tables from one read-only PostgreSQL snapshot. The app builds a separate temporary SQLite file, checks row counts, database integrity and foreign keys, then replaces the previous file. The SQLite copy contains personal data and is independent of the application's active databases. It holds a single snapshot and does not include PostgreSQL functions, access grants, RLS policies, Supabase Auth or Storage. Standalone mode does not create these backups.
+
 </details>
 
 ---

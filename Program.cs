@@ -23,6 +23,7 @@ builder.Services.AddSingleton(services => new PersonalDatabase(
     services.GetRequiredService<IConfiguration>().GetConnectionString("Supabase"),
     services.GetRequiredService<IConfiguration>().GetValue<bool>("MobileDataApi:Enabled"),
     allowImplicitSqliteCreation: false));
+builder.Services.AddHostedService<SupabaseBackupService>();
 builder.Services.AddSingleton<DatabaseInitializationService>();
 builder.Services.AddSingleton<AdminTechnicalStatusService>();
 builder.Services.AddScoped<MomentumGroves.Service.DrinkService>();
