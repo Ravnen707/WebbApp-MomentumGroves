@@ -68,12 +68,12 @@ function queueSave(values, nutrition = false) {
             showDataError(nutrition ? details.message + ' Your change was not saved.' : details.message, nutrition);
             return false;
         }
-        if (nutrition) Object.assign(state, snapshot);
         if (!response.ok) {
             const details = await response.json().catch(() => ({}));
             throw new Error('The database could not save the change (' + response.status + ').' +
                 (details.message ? ' ' + details.message : ''));
         }
+        if (nutrition) Object.assign(state, snapshot);
         if (training) savedTrainingWeights = trainingWeights(JSON.parse(body));
         return true;
     }).catch(error => {
