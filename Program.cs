@@ -3,6 +3,7 @@ using MomentumGroves.Data;
 using MomentumGroves.Service;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using MomentumGroves.Repositories;
+using MomentumGroves.Helper;
 
 MomentumGroves.Helper.DotEnvLoader.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 var migrate = args.FirstOrDefault() == "migrate-sqlite";
@@ -15,6 +16,7 @@ if (migrate)
 }
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<JavaScriptModuleAssets>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(services => new PersonalDatabase(
     Path.Combine(services.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "src", "Data"),
@@ -95,6 +97,8 @@ else
     app.UseHttpsRedirection();
 }
 
+var modules = app.Services.GetRequiredService<JavaScriptModuleAssets>();
+app.Use(modules.ServeAsync);
 app.UseStaticFiles();
 app.UseRouting();
 app.Use(async (context, next) =>
