@@ -16,24 +16,46 @@ function trainingWeights(programmes) {
 let pendingSave = Promise.resolve();
 let dataReady = false;
 const read = (key, fallback) => Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
-const write = (key, value) => {
+const failedNutritionKeys = new Set();
+const write = (key, value) => key === FOOD_KEY ? saveNutrition({[key]: value}) : queueSave({[key]: value});
+
+function saveNutrition(values) {
+    return queueSave(values, true);
+}
+
+function queueSave(values, nutrition = false) {
     if (!dataReady) {
         throw new Error('The database is not ready.');
     }
-    state[key] = structuredClone(value);
-    const body = JSON.stringify(state[key]);
+    const keys = Object.keys(values);
+    if (nutrition && keys.some(key => failedNutritionKeys.has(key))) {
+        return Promise.resolve(false);
+    }
+    const [key] = keys;
+    const body = JSON.stringify(nutrition ? Object.fromEntries(keys.map(key =>
+        [key, {original: read(key, null), value: values[key]}])) : values[key]);
+    for (const key of keys) {
+        state[key] = structuredClone(values[key]);
+    }
     pendingSave = pendingSave.catch(() => {
     }).then(async () => {
+        if (nutrition && keys.some(key => failedNutritionKeys.has(key))) {
+            return false;
+        }
         const training = key === trainingKey;
-        const response = await fetch(training
-            ? '/api/training/programmes' : '/api/momentum-data/' + encodeURIComponent(key), {
+        const url = nutrition ? '/api/momentum-data/nutrition' : training
+            ? '/api/training/programmes' : '/api/momentum-data/' + encodeURIComponent(key);
+        const response = await fetch(url, {
             method: 'PUT', headers: {'Content-Type': 'application/json'},
             body: training ? JSON.stringify({programmes: JSON.parse(body),
                 originalWeights: savedTrainingWeights}) : body
         });
-        if (training && response.status === 409) {
+        if ((training || nutrition) && response.status === 409) {
             const details = await response.json();
-            showDataError(details.message);
+            if (nutrition) {
+                keys.forEach(key => failedNutritionKeys.add(key));
+            }
+            showDataError(nutrition ? details.message + ' The changes shown here were not saved.' : details.message);
             return false;
         }
         if (!response.ok) {
@@ -45,12 +67,17 @@ const write = (key, value) => {
         return true;
     }).catch(error => {
         console.error('Database save failed:', error);
+        if (nutrition) {
+            keys.forEach(key => failedNutritionKeys.add(key));
+            showDataError('Could not confirm the nutrition save. Reload to check the stored data before editing again.');
+            return false;
+        }
         showDataError('Could not save changes to the database. Check the Rider log and resolve the error ' +
             'before reloading the page.');
         return false;
     });
     return pendingSave;
-};
+}
 
 function showDataError(message) {
     let box = document.querySelector('#momentum-data-error');
@@ -90,6 +117,7 @@ export {
     dataReady,
     read,
     write,
+    saveNutrition,
     showDataError,
     initializeData,
     WORKOUT_KEY,

@@ -263,6 +263,8 @@ By default, keep `momentum_groves` out of the Data API's exposed schemas. Postgr
 
 To enable the optional mobile Data API, set `MobileDataApi__Enabled=true` on the **web host** and restart it before applying the reviewed SQL from the mobile repository's `docs/supabase-setup.md` guide. The setting allows web startup to coexist with the mobile grants. The SQL installation and dashboard exposure are manual. Keep the existing verified TLS settings. The mobile app uses its project URL, publishable key and user sign-in.
 
+For recipe, serving, Food Diary and calculator synchronization, follow the web rollout and Supabase SQL Editor steps in the [mobile nutrition integration specification](docs/mobile-nutrition-integration.md).
+
 #### Exercise pictures in Supabase mode
 
 Create the private bucket and owner read policy described in the mobile repository's `docs/training-image-storage.md`. Set `TrainingImages__SupabaseUrl` and `TrainingImages__ServerKey` on the web host and restart it. The training editor on localhost uploads images to the private bucket in PostgreSQL mode. Keep the secret key on the web host. If Supabase Storage is unavailable, the picture picker reports that it could not load pictures and lets you retry.
