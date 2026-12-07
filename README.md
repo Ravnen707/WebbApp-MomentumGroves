@@ -198,6 +198,8 @@ Optional command-line alternative from the repository root:
 dotnet run --project .\MomentumGroves.csproj
 ```
 
+Restart the web process after editing JavaScript modules. The app snapshots `wwwroot/js` at startup so the browser receives one version of the module tree. Keep that folder alongside the application in published deployments.
+
 ### Step 5 — Check your installation
 
 1. Confirm the home page opens and complete the automatic database initialization modal if prompted.

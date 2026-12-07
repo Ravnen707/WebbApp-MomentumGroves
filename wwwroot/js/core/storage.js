@@ -17,10 +17,22 @@ let pendingSave = Promise.resolve();
 let dataReady = false;
 const read = (key, fallback) => Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
 const failedNutritionKeys = new Set();
+const pendingNutritionKeys = new Set();
 const write = (key, value) => key === FOOD_KEY ? saveNutrition({[key]: value}) : queueSave({[key]: value});
 
 function saveNutrition(values) {
-    return queueSave(values, true);
+    const keys = Object.keys(values);
+    if (keys.some(key => failedNutritionKeys.has(key))) {
+        showDataError('Reload the page to check stored nutrition data before saving again.', true);
+        return Promise.resolve(false);
+    }
+    if (keys.some(key => pendingNutritionKeys.has(key))) {
+        showDataError('A nutrition save is still in progress. Wait for it before saving again.');
+        return Promise.resolve(false);
+    }
+    const saved = queueSave(values, true);
+    keys.forEach(key => pendingNutritionKeys.add(key));
+    return saved.finally(() => keys.forEach(key => pendingNutritionKeys.delete(key)));
 }
 
 function queueSave(values, nutrition = false) {
@@ -32,16 +44,14 @@ function queueSave(values, nutrition = false) {
         return Promise.resolve(false);
     }
     const [key] = keys;
+    const snapshot = structuredClone(values);
     const body = JSON.stringify(nutrition ? Object.fromEntries(keys.map(key =>
-        [key, {original: read(key, null), value: values[key]}])) : values[key]);
-    for (const key of keys) {
-        state[key] = structuredClone(values[key]);
+        [key, {original: read(key, null), value: snapshot[key]}])) : snapshot[key]);
+    if (!nutrition) {
+        Object.assign(state, snapshot);
     }
     pendingSave = pendingSave.catch(() => {
     }).then(async () => {
-        if (nutrition && keys.some(key => failedNutritionKeys.has(key))) {
-            return false;
-        }
         const training = key === trainingKey;
         const url = nutrition ? '/api/momentum-data/nutrition' : training
             ? '/api/training/programmes' : '/api/momentum-data/' + encodeURIComponent(key);
@@ -55,9 +65,10 @@ function queueSave(values, nutrition = false) {
             if (nutrition) {
                 keys.forEach(key => failedNutritionKeys.add(key));
             }
-            showDataError(nutrition ? details.message + ' The changes shown here were not saved.' : details.message);
+            showDataError(nutrition ? details.message + ' Your change was not saved.' : details.message, nutrition);
             return false;
         }
+        if (nutrition) Object.assign(state, snapshot);
         if (!response.ok) {
             const details = await response.json().catch(() => ({}));
             throw new Error('The database could not save the change (' + response.status + ').' +
@@ -69,7 +80,7 @@ function queueSave(values, nutrition = false) {
         console.error('Database save failed:', error);
         if (nutrition) {
             keys.forEach(key => failedNutritionKeys.add(key));
-            showDataError('Could not confirm the nutrition save. Reload to check the stored data before editing again.');
+            showDataError('Could not confirm the nutrition save. Reload to check the stored data before editing again.', true);
             return false;
         }
         showDataError('Could not save changes to the database. Check the Rider log and resolve the error ' +
@@ -79,7 +90,7 @@ function queueSave(values, nutrition = false) {
     return pendingSave;
 }
 
-function showDataError(message) {
+function showDataError(message, reload = false) {
     let box = document.querySelector('#momentum-data-error');
     if (!box) {
         box = document.createElement('div');
@@ -89,6 +100,14 @@ function showDataError(message) {
         document.body.prepend(box);
     }
     box.textContent = message;
+    if (reload) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn secondary';
+        button.textContent = 'Reload page';
+        button.addEventListener('click', () => location.reload());
+        box.append(' ', button);
+    }
 }
 
 async function initializeData() {
