@@ -1,5 +1,6 @@
-﻿-- Install after upgrading every cloud web instance. Requires the existing mobile account RPC and role.
+-- Install after upgrading every cloud web instance. Requires the existing mobile account RPC and role.
 BEGIN;
+-- Keep built-ins first for lookup and qualify function creation with the application schema.
 SET LOCAL search_path = pg_catalog, momentum_groves, pg_temp;
 
 DO $prerequisites$
@@ -38,25 +39,25 @@ CREATE POLICY mobile_nutrition_state_update ON appstate FOR UPDATE TO momentum_m
     WITH CHECK (key IN ('sunhed.food.v1', 'sunhed.profile.v1', 'sunhed.goal.v1'));
 
 -- Internal helpers run with their caller's permissions.
-CREATE OR REPLACE FUNCTION mobile_nutrition_state(state_key text)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_state(state_key text)
 RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
     SELECT jsonvalue::jsonb FROM appstate WHERE key = state_key
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_nutrition_store(state_key text, document jsonb)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_store(state_key text, document jsonb)
 RETURNS void LANGUAGE sql VOLATILE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
     INSERT INTO appstate (key, jsonvalue, updatedutc)
     VALUES (state_key, document::text, to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
     ON CONFLICT (key) DO UPDATE SET jsonvalue = excluded.jsonvalue, updatedutc = excluded.updatedutc
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_nutrition_version(document jsonb)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_version(document jsonb)
 RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
     SELECT encode(sha256(convert_to(document::text, 'UTF8')), 'hex')
 $$;
 
 -- Summary list is paged by ascending ID. Pass recipe_id for a single recipe with ingredients.
-CREATE OR REPLACE FUNCTION mobile_recipes(recipe_id bigint DEFAULT NULL, after_id bigint DEFAULT 0,
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_recipes(recipe_id bigint DEFAULT NULL, after_id bigint DEFAULT 0,
     page_size integer DEFAULT 25)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 BEGIN
@@ -102,7 +103,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_servings(serving_id bigint DEFAULT NULL, after_id bigint DEFAULT 0,
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_servings(serving_id bigint DEFAULT NULL, after_id bigint DEFAULT 0,
     page_size integer DEFAULT 25)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 DECLARE
@@ -162,7 +163,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_food_diary(selected_date date)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_food_diary(selected_date date)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 DECLARE
     day_key text;
@@ -188,7 +189,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_nutrition_change_entry(selected_date date, entry_id text, expected_version text,
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_change_entry(selected_date date, entry_id text, expected_version text,
     entry jsonb, deleting boolean)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 DECLARE
@@ -300,7 +301,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_save_food_diary_entry(selected_date date, entry jsonb, expected_version text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_save_food_diary_entry(selected_date date, entry jsonb, expected_version text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 BEGIN
     PERFORM mobile_require_account();
@@ -308,7 +309,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_delete_food_diary_entry(selected_date date, entry_id text, expected_version text)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_delete_food_diary_entry(selected_date date, entry_id text, expected_version text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 BEGIN
     PERFORM mobile_require_account();
@@ -317,7 +318,7 @@ END
 $$;
 
 -- The web calculator's saved target values. Keep this in sync with nutrition-targets.js.
-CREATE OR REPLACE FUNCTION mobile_nutrition_snapshot(profile jsonb)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_snapshot(profile jsonb)
 RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     weight double precision := (profile->>'weight')::double precision;
@@ -369,7 +370,7 @@ EXCEPTION WHEN data_exception THEN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_nutrition_history(profile jsonb, history jsonb)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_history(profile jsonb, history jsonb)
 RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 BEGIN
     IF jsonb_typeof(history->'byDate') = 'object' THEN
@@ -381,7 +382,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_nutrition_selection(day_key text, profile jsonb, history jsonb)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_selection(day_key text, profile jsonb, history jsonb)
 RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
     SELECT jsonb_build_object('status', 'ok', 'date', day_key, 'profile', profile, 'effectiveDate', effective.key,
         'target', coalesce(nullif(effective.value, 'null'), history->'baseline'), 'version',
@@ -394,7 +395,7 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, momentum_grov
     ) AS effective ON true
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_nutrition_settings(selected_date date)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_nutrition_settings(selected_date date)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 DECLARE
     profile jsonb;
@@ -409,7 +410,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mobile_save_nutrition_settings(selected_date date, profile jsonb, expected_version text)
+CREATE OR REPLACE FUNCTION momentum_groves.mobile_save_nutrition_settings(selected_date date, profile jsonb, expected_version text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
 DECLARE
     day_key text;
@@ -493,9 +494,11 @@ BEGIN
 END
 $permissions$;
 
-GRANT EXECUTE ON FUNCTION mobile_recipes(bigint,bigint,integer), mobile_servings(bigint,bigint,integer),
-    mobile_food_diary(date), mobile_save_food_diary_entry(date,jsonb,text), mobile_delete_food_diary_entry(date,text,text),
-    mobile_nutrition_settings(date), mobile_save_nutrition_settings(date,jsonb,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION momentum_groves.mobile_recipes(bigint,bigint,integer),
+    momentum_groves.mobile_servings(bigint,bigint,integer), momentum_groves.mobile_food_diary(date),
+    momentum_groves.mobile_save_food_diary_entry(date,jsonb,text), momentum_groves.mobile_delete_food_diary_entry(date,text,text),
+    momentum_groves.mobile_nutrition_settings(date), momentum_groves.mobile_save_nutrition_settings(date,jsonb,text)
+    TO authenticated;
 REVOKE CREATE ON SCHEMA momentum_groves FROM momentum_mobile_rpc;
 NOTIFY pgrst, 'reload schema';
 COMMIT;
