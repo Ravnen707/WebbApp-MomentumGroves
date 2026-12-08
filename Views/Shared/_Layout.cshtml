@@ -27,7 +27,7 @@
                 <details class="sidebar-group" id="food-library-nav"
                          open="@(ViewContext.RouteData.Values["controller"]?.ToString() == "FoodLibrary")">
                     <summary>Food Library</summary>
-                    <a asp-controller="FoodLibrary" asp-action="Foods">My Ingredients</a>
+                    <a asp-controller="FoodLibrary" asp-action="Foods">My Foods</a>
                     <a asp-controller="FoodLibrary" asp-action="Recipes">My Recipes</a>
                     <a asp-controller="FoodLibrary" asp-action="Servings">My Servings</a>
                 </details>
@@ -45,7 +45,7 @@
         @RenderBody()
     </main>
 </div>
-<script type="module" src="~/js/app.js" asp-append-version="true"></script>
+<script type="module" src="@Url.Content(ModuleAssets.EntryUrl("app.js"))"></script>
 @await RenderSectionAsync("Scripts", required: false)
 <script src="~/js/core/food-library-navigation.js" asp-append-version="true"></script>
 </body>

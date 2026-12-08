@@ -168,6 +168,16 @@ public sealed class PersonalDatabase : IDisposable
     }
 
     /// <summary>
+    /// Creates an unopened connection from the configured PostgreSQL pool without initializing the schema.
+    /// </summary>
+    /// <returns>An unopened PostgreSQL connection.</returns>
+    internal NpgsqlConnection CreatePostgresConnection()
+    {
+        return (_postgres ?? throw new InvalidOperationException("Configure ConnectionStrings:Supabase first."))
+            .CreateConnection();
+    }
+
+    /// <summary>
     /// Ensures the private PostgreSQL schema is ready when Supabase is configured.
     /// </summary>
     public void InitializePostgres()
@@ -250,6 +260,15 @@ public sealed class PersonalDatabase : IDisposable
                                              FoodId INTEGER NOT NULL REFERENCES CustomFoods(Id) ON DELETE RESTRICT,
                                              Amount REAL NOT NULL CHECK(Amount > 0),
                                              PRIMARY KEY (RecipeId, FoodId)
+                                         );
+                                         CREATE TABLE IF NOT EXISTS ManualRecipeIngredients (
+                                             RecipeId INTEGER NOT NULL REFERENCES Recipes(Id) ON DELETE CASCADE,
+                                             Position INTEGER NOT NULL,
+                                             Name TEXT NOT NULL, Unit TEXT NOT NULL CHECK(Unit IN ('g','ml','pc')),
+                                             Amount REAL NOT NULL CHECK(Amount > 0),
+                                             Kcal REAL NOT NULL, Protein REAL NOT NULL, Carbs REAL NOT NULL,
+                                             Fat REAL NOT NULL, Fiber REAL,
+                                             PRIMARY KEY (RecipeId, Position)
                                          );
                                          CREATE TABLE IF NOT EXISTS Servings (
                                              Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -345,6 +364,15 @@ public sealed class PersonalDatabase : IDisposable
             Amount DOUBLE PRECISION NOT NULL CHECK(Amount > 0),
             PRIMARY KEY (RecipeId, FoodId)
         );
+        CREATE TABLE IF NOT EXISTS ManualRecipeIngredients (
+            RecipeId BIGINT NOT NULL REFERENCES Recipes(Id) ON DELETE CASCADE,
+            Position INTEGER NOT NULL,
+            Name TEXT NOT NULL, Unit TEXT NOT NULL CHECK(Unit IN ('g','ml','pc')),
+            Amount DOUBLE PRECISION NOT NULL CHECK(Amount > 0),
+            Kcal DOUBLE PRECISION NOT NULL, Protein DOUBLE PRECISION NOT NULL, Carbs DOUBLE PRECISION NOT NULL,
+            Fat DOUBLE PRECISION NOT NULL, Fiber DOUBLE PRECISION,
+            PRIMARY KEY (RecipeId, Position)
+        );
         CREATE TABLE IF NOT EXISTS MobileFoodImports (
             MobileId TEXT PRIMARY KEY, FoodId BIGINT NOT NULL REFERENCES CustomFoods(Id)
         );
@@ -362,6 +390,7 @@ public sealed class PersonalDatabase : IDisposable
         ALTER TABLE CustomFoods ENABLE ROW LEVEL SECURITY;
         ALTER TABLE Recipes ENABLE ROW LEVEL SECURITY;
         ALTER TABLE RecipeIngredients ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE ManualRecipeIngredients ENABLE ROW LEVEL SECURITY;
         ALTER TABLE MobileFoodImports ENABLE ROW LEVEL SECURITY;
         """);
         var preserveMobileSchemaGrant = mobileDataApiEnabled ? "TRUE" : "FALSE";

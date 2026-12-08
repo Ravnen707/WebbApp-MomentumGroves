@@ -1,13 +1,13 @@
 import {FOOD_KEY, read, write} from "../core/storage.js";
 import {fmt, esc, setText, setHTML} from "../core/utils.js";
-import {selectDate, selectedDate} from "../core/selected-date.js";
+import {selectedDate} from "../core/selected-date.js";
 import {isCheatDay, setCheatDay} from "../tracking/cheat-days.js";
 import {isSickDay, fiberActive, fiberKnown, fiberComplete, setSickDay} from "../tracking/sick-days.js";
-import {updateZoneDisplay, getGoals, setProgress} from "../tracking/nutrition-targets.js?v=personalised-nutrition-ranges";
+import {updateZoneDisplay, getGoals, setProgress} from "../tracking/nutrition-targets.js?v=body-fat-estimate";
 import {setupDrinks} from "./drinks.js?v=nutrition-precision";
 import {setupMealCopy} from "./meal-copy.js?v=meal-edit";
-import {setupFoodSearch} from "./food-search.js?v=my-servings";
-import {formatMealAmount} from "./food-amount.js";
+import {setupFoodSearch} from "./food-search.js?v=typed-search";
+import {formatMealAmount} from "./food-amount.js?v=combined-meals";
 import {openMealEditor} from "./meal-editor.js?v=nutrition-precision";
 
 const food = () => {
@@ -20,32 +20,32 @@ const totals = date => food().filter(item => item.date === date).reduce((result,
 }, {kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, grams: 0});
 
 function renderFood() {
-    const picker = document.querySelector('#food-date');
-    if (!picker) return;
+    if (!document.querySelector('#food-list')) return;
+    const picker = document.querySelector('#selected-date');
     const openFoodModal = setupFoodSearch(picker, food, update);
     function update() {
-        picker.value = selectedDate();
-        const t = totals(picker.value), g = getGoals(), items = food().filter(x => x.date === picker.value);
-        const sick = isSickDay(picker.value);
-        const cheat = isCheatDay(picker.value);
+        const date = selectedDate();
+        const t = totals(date), g = getGoals(date), items = food().filter(x => x.date === date);
+        const sick = isSickDay(date);
+        const cheat = isCheatDay(date);
         document.querySelector('#cheat-day')?.closest('.cheat-day-panel')?.classList.toggle('cheat-day-active', cheat);
         document.querySelector('#food-list')?.classList.toggle('cheat-day-entries', cheat);
         document.querySelector('.stats.stats-four')?.classList.toggle('cheat-day-stats', cheat && !sick);
         for (const key of ['kcal', 'protein', 'carbs', 'fat', 'fiber']) {
             setText(`#food-${key}`,
-                key === 'fiber' && !fiberActive(picker.value) ? '–' : key === 'fiber' && !fiberComplete(picker.value)
-                ? (fiberKnown(picker.value) ? `${fmt(t.fiber)} g (partial)` : 'Not specified') : (sick || cheat)
+                key === 'fiber' && !fiberActive(date) ? '–' : key === 'fiber' && !fiberComplete(date)
+                ? (fiberKnown(date) ? `${fmt(t.fiber)} g (partial)` : 'Not specified') : (sick || cheat)
                 ? `${fmt(t[key])}${key === 'kcal' ? ' kcal' : ' g'}` : `${fmt(t[key])} / ${fmt(g[key])}${key === 'kcal'
                 ? '' : ' g'}`);
-            setProgress(`#food-${key}-bar`, t[key], g[key], picker.value, key);
-            updateZoneDisplay(key, t[key], g[key], picker.value, 'food');
+            setProgress(`#food-${key}-bar`, t[key], g[key], date, key);
+            updateZoneDisplay(key, t[key], g[key], date, 'food');
             const stat = document.querySelector(`#food-${key}`);
-            if (stat) stat.classList.toggle('cheat-over', !sick && isCheatDay(picker.value) && t[key] > g[key]);
+            if (stat) stat.classList.toggle('cheat-over', !sick && isCheatDay(date) && t[key] > g[key]);
         }
         const sickToggle = document.querySelector('#sick-day');
         const sickStatus = document.querySelector('#sick-day-status');
-        if (sickToggle) sickToggle.checked = isSickDay(picker.value);
-        if (sickStatus) sickStatus.textContent = isSickDay(picker.value)
+        if (sickToggle) sickToggle.checked = isSickDay(date);
+        if (sickStatus) sickStatus.textContent = isSickDay(date)
             ? 'Sick day: intake is logged normally, but the day is excluded from the weekly nutrition balance.'
             : 'Mark as a sick day if illness makes your usual nutrition targets inappropriate.';
         const cheatToggle = document.querySelector('#cheat-day');
@@ -73,10 +73,14 @@ function renderFood() {
                 <button type="button" class="btn danger" data-remove="${esc(x.id)}">Delete</button>
             </div>
         </div>`).join('') : '<div class="empty">No entries for this date.</div>');
-        document.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', async () => {
             if (!confirm('Delete this entry?')) return;
-            write(FOOD_KEY, food().filter(x => String(x.id) !== btn.dataset.remove));
-            update();
+            btn.disabled = true;
+            try {
+                if (await write(FOOD_KEY, food().filter(x => String(x.id) !== btn.dataset.remove))) update();
+            } finally {
+                btn.disabled = false;
+            }
         }));
         document.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => {
             const item = food().find(x => String(x.id) === btn.dataset.edit);
@@ -85,22 +89,27 @@ function renderFood() {
     }
 
     const sickToggle = document.querySelector('#sick-day');
-    if (sickToggle) sickToggle.addEventListener('change', () => {
-        setSickDay(picker.value, sickToggle.checked);
-        update();
+    if (sickToggle) sickToggle.addEventListener('change', async () => {
+        sickToggle.disabled = true;
+        try {
+            await setSickDay(picker.value, sickToggle.checked);
+            update();
+        } finally {
+            sickToggle.disabled = false;
+        }
     });
     const cheatToggle = document.querySelector('#cheat-day');
-    if (cheatToggle) cheatToggle.addEventListener('change', () => {
-        setCheatDay(picker.value, cheatToggle.checked);
-        update();
+    if (cheatToggle) cheatToggle.addEventListener('change', async () => {
+        cheatToggle.disabled = true;
+        try {
+            await setCheatDay(picker.value, cheatToggle.checked);
+            update();
+        } finally {
+            cheatToggle.disabled = false;
+        }
     });
     window.momentumRefreshFood = update;
-    picker.addEventListener('change', () => {
-        if (picker.value && picker.validity.valid) selectDate(picker.value);
-        else picker.value = selectedDate();
-    });
     document.addEventListener('momentum-date-change', update);
-    picker.value = selectedDate();
     setupDrinks(picker, update);
     if (openFoodModal) setupMealCopy(picker, openFoodModal, food);
     update();

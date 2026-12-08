@@ -198,6 +198,8 @@ Optional command-line alternative from the repository root:
 dotnet run --project .\MomentumGroves.csproj
 ```
 
+Restart the web process after editing JavaScript modules. The app snapshots `wwwroot/js` at startup so the browser receives one version of the module tree. Keep that folder alongside the application in published deployments.
+
 ### Step 5 — Check your installation
 
 1. Confirm the home page opens and complete the automatic database initialization modal if prompted.
@@ -263,6 +265,10 @@ By default, keep `momentum_groves` out of the Data API's exposed schemas. Postgr
 
 To enable the optional mobile Data API, set `MobileDataApi__Enabled=true` on the **web host** and restart it before applying the reviewed SQL from the mobile repository's `docs/supabase-setup.md` guide. The setting allows web startup to coexist with the mobile grants. The SQL installation and dashboard exposure are manual. Keep the existing verified TLS settings. The mobile app uses its project URL, publishable key and user sign-in.
 
+For recipe, serving, Food Diary and calculator synchronization, follow the web rollout and Supabase SQL Editor steps in the [mobile nutrition integration specification](docs/mobile-nutrition-integration.md).
+
+For synchronization of the dashboard's weekly programme checkboxes, see the [mobile training completion integration guide](docs/mobile-training-completion-integration.md).
+
 #### Exercise pictures in Supabase mode
 
 Create the private bucket and owner read policy described in the mobile repository's `docs/training-image-storage.md`. Set `TrainingImages__SupabaseUrl` and `TrainingImages__ServerKey` on the web host and restart it. The training editor on localhost uploads images to the private bucket in PostgreSQL mode. Keep the secret key on the web host. If Supabase Storage is unavailable, the picture picker reports that it could not load pictures and lets you retry.
@@ -292,6 +298,12 @@ The dry run verifies the copy and rolls back schema and data changes. Review the
 ### Protecting local data
 
 `.gitignore` excludes `.db` files, SQLite journal/sidecar files, and backups. Keep local databases private, and back up your own data before making schema changes. Never commit your personal database files.
+
+### Automatic Supabase data backup
+
+When the web app uses Supabase, it creates `Backups/momentum-backup.db` under the application's content root in the background if the file is missing or at least 24 hours old. While the app is running it refreshes the backup every 24 hours. If a refresh fails, the app logs the failure, keeps the previous backup and retries after 24 hours or on the next startup if the backup is overdue. The `Backups` directory is excluded from Git.
+
+Each backup copies the seven personal tables from one read-only PostgreSQL snapshot. The app builds a separate temporary SQLite file, checks row counts, database integrity and foreign keys, then replaces the previous file. The SQLite copy contains personal data and is independent of the application's active databases. It holds a single snapshot and does not include PostgreSQL functions, access grants, RLS policies, Supabase Auth or Storage. Standalone mode does not create these backups.
 
 </details>
 
@@ -702,6 +714,8 @@ Brug filnavnene ovenfor til en standardinstallation med SQLite. SQLite er indbyg
 
 Hvis `ConnectionStrings:Supabase` er angivet, bruger webappen PostgreSQL til træning, appdata, fødevarer, opskrifter og registrering af mobilimport. Forbindelsesstrengen opbevares i .NET User Secrets under udvikling eller i serverens hemmelighedslager. Hvis PostgreSQL ikke kan åbnes, stopper opstarten. SQLite bruges, når indstillingen mangler eller er tom. Se [Supabase-opsætningen](#optional-supabase-postgresql) og [vejledningen til at kopiere SQLite-data](#copy-existing-sqlite-data-to-supabase).
 
+Se [vejledningen til integration af træningsafkrydsninger i mobilappen](docs/mobile-training-completion-integration.md) for synkronisering af dashboardets ugentlige afkrydsninger for træningsprogrammer.
+
 ### Beskyttelse af lokale data
 
 `.gitignore` udelukker `.db`-filer, SQLite-journaler, tilhørende filer og sikkerhedskopier. Hold dine lokale databaser private, tag en sikkerhedskopi, før du ændrer databaseskemaet, og hold personlige databasefiler ude af Git.
@@ -895,7 +909,7 @@ Date selection, nutrition ranges, nutrient filters and recent meals.
 
 ### Food Diary
 
-Daily nutrition, drinks, meals and previous entries.
+Daily nutrition, drinks, meals and previous entries. Use **Selected date** to choose which day to view or log.
 
 <p>
 <img width="1887" alt="Food diary daily nutrition drinks and meals" src="https://github.com/user-attachments/assets/8d271d85-a376-42f9-b1b2-485d93bed110" /><br>
@@ -953,7 +967,11 @@ Training programmes, exercise picture selection and training progress.
 
 ### Health & Nutrition Calculator
 
-Calculate daily nutrition targets.
+Calculate daily nutrition targets. Enter a daily calorie deficit in kcal, or enter **0** for maintenance. Use **Selected date** to choose when new targets take effect, then save the calculation. The Food Diary, dashboard and seven-day balance use the target saved for each date. Saving twice for the same date replaces that day's target. An already scheduled later change still starts on its saved date.
+
+Enter an optional body-fat percentage to estimate the initial rate of weight loss in kg/week. The estimate uses the starting fat mass to calculate the energy density of weight change. [Hall's body-composition model](https://pmc.ncbi.nlm.nih.gov/articles/PMC2376744/)
+
+If you already had saved targets, the app keeps them as the baseline for dates before your first dated change. Targets overwritten before this feature cannot be recovered automatically.
 
 <p>
 <img width="1660" alt="Health nutrition calculator calculate daily targets" src="https://github.com/user-attachments/assets/0dc5b2ad-1328-482a-a9c4-26a5837f0a6d" />
@@ -969,7 +987,7 @@ Weight logging, goals, trend chart and weigh-in history.
 <img width="1865" alt="Weight progress weight history" src="https://github.com/user-attachments/assets/d46fcfa0-6cee-4699-b45d-34932009342e" />
 </p>
 
-### Food Library — My Ingredients
+### Food Library — My Foods
 
 Manage custom foods and their nutritional values.
 
@@ -979,7 +997,11 @@ Manage custom foods and their nutritional values.
 
 ### Food Library — My Recipes
 
-Create reusable recipes for the Food Diary.
+Create reusable recipes for the Food Diary. Add ingredients from My Foods or select **+ Manual** to enter the recipe name, amount and total nutrition. For a burger with published nutrition, enter one piece and its nutrition. Select **Apply nutrition** to fill in the recipe name, then save the recipe.
+
+Saved recipes show the 10 most recently created first. Select **Load more** to see the next 10.
+
+Database initialization creates the `ManualRecipeIngredients` table in SQLite and PostgreSQL for recipe-specific nutrition. Existing recipe and ingredient rows require no data migration.
 
 <p>
 <img width="1656" alt="Food library my recipes create reusable recipes for the food diary" src="https://github.com/user-attachments/assets/5dd727b4-3875-43ef-84d8-91bbd5f5f77e" />
@@ -989,7 +1011,7 @@ Create reusable recipes for the Food Diary.
 
 Create a reusable serving by selecting a saved ingredient measured in grams or a saved recipe with a known meal weight. If every recipe ingredient is measured in grams, the diary also uses their combined weight when no finished weight is set. Give the serving a name, enter its fixed weight in grams, and review the nutrition for one serving before saving.
 
-In Food Diary, open **Add food or meal**, select **Servings**, and choose the quantity consumed. Edit a diary entry to change its count. The entry uses its original name, weight, and nutrition per serving when edited or copied. New registrations use the current source values. If an ingredient or recipe is deleted, choose a replacement source in My Servings or delete the unavailable definition.
+In Food Diary, open **Add food or meal**, select **Servings**, choose a quantity and select **Add to meal**. You can add other servings, foods or recipes before saving the meal as one diary entry. Edit the meal to change the number of servings. Each serving keeps its original name, weight and nutrition per serving when edited or copied. New selections use the current source values. If a food or recipe is deleted, choose a replacement source in My Servings or delete the unavailable definition.
 
 SQLite and PostgreSQL create the `Servings` table automatically through the existing library initialization. The table stores the name, weight, and source reference. The SQLite-to-PostgreSQL migration copies serving definitions and diary history when present, and accepts older snapshots without the table.
 
