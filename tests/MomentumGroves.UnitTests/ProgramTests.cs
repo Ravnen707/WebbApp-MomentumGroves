@@ -15,6 +15,7 @@ public sealed class ProgramTests : DatabaseServiceTests
 {
     private string _originalDirectory = null!;
     private int _originalExitCode;
+    private const string Module = "export const testValue = 42;";
 
     /// <summary>
     /// Runs each entry point from the isolated workspace so it cannot load a developer's dotenv file.
@@ -25,6 +26,9 @@ public sealed class ProgramTests : DatabaseServiceTests
         _originalDirectory = Directory.GetCurrentDirectory();
         _originalExitCode = System.Environment.ExitCode;
         Directory.SetCurrentDirectory(Environment.ContentRootPath);
+        var modules = Path.Combine(Environment.ContentRootPath, "wwwroot", "js");
+        Directory.CreateDirectory(modules);
+        File.WriteAllText(Path.Combine(modules, "app.js"), Module);
     }
 
     /// <summary>
@@ -74,6 +78,33 @@ public sealed class ProgramTests : DatabaseServiceTests
     }
 
     /// <summary>
+    /// Verifies that Razor and the startup pipeline agree on the versioned module URL.
+    /// </summary>
+    /// <returns>A task that completes after checking the module served by the application.</returns>
+    [Test]
+    public async Task Startup_LayoutModuleUrl_ServesVersionedJavaScript()
+    {
+        using var database = new PersonalDatabase(DataPath(""));
+        new DatabaseInitializationService(database).InitializeLocalDatabases();
+        await using var application = new StartupFactory(Environment.ContentRootPath);
+        using var client = application.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+        var html = await client.GetStringAsync("/");
+        var module = System.Text.RegularExpressions.Regex.Match(html, "/js-modules/[0-9a-f]{64}/app[.]js").Value;
+        Assert.That(module, Is.Not.Empty);
+        using var response = await client.GetAsync(module);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/javascript"));
+        Assert.That(response.Headers.CacheControl?.Extensions.Select(extension => extension.Name), Does.Contain("immutable"));
+        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo(Module));
+    }
+
+    /// <summary>
     /// Verifies that each migration command returns its usage error before starting the website or touching a database.
     /// </summary>
     /// <param name="command">The migration command invoked without its required arguments.</param>
@@ -114,6 +145,7 @@ public sealed class ProgramTests : DatabaseServiceTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseContentRoot(contentRoot);
+            builder.UseWebRoot(Path.Combine(contentRoot, "wwwroot"));
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["ConnectionStrings:Supabase"] = null, ["MobileSync:Port"] = null }));
         }
