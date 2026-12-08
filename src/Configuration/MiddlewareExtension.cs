@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.Controllers;
 using MomentumGroves.Controllers;
+using MomentumGroves.Helper;
 using MomentumGroves.Service;
 
 namespace MomentumGroves.Configuration;
@@ -7,7 +8,7 @@ namespace MomentumGroves.Configuration;
 internal static class MiddlewareExtension
 {
     /// <summary>
-    /// Configures the request pipeline, local database setup, and MVC routing.
+    /// Configures the request pipeline, versioned JavaScript assets, local database setup, and MVC routing.
     /// </summary>
     /// <param name="app">The application whose request pipeline is configured.</param>
     internal static void UseApplicationMiddleware(this WebApplication app)
@@ -47,6 +48,8 @@ internal static class MiddlewareExtension
             app.UseHttpsRedirection();
         }
 
+        var modules = app.Services.GetRequiredService<JavaScriptModuleAssets>();
+        app.Use(modules.ServeAsync);
         app.UseStaticFiles();
         app.UseRouting();
         app.Use(async (context, next) =>

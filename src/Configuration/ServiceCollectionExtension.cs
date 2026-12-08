@@ -1,5 +1,6 @@
 ﻿using MomentumGroves.Data;
 using MomentumGroves.Data.TrainingImages;
+using MomentumGroves.Helper;
 using MomentumGroves.Repositories;
 using MomentumGroves.Service;
 
@@ -7,15 +8,22 @@ namespace MomentumGroves.Configuration;
 
 public static class ServiceCollectionExtension
 {
+    /// <summary>
+    /// Registers the application's MVC, persistence, asset and feature services.
+    /// </summary>
+    /// <param name="services">The collection to add application services to.</param>
+    /// <returns>The collection containing the application registrations.</returns>
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
         services.AddControllersWithViews();
+        services.AddSingleton<JavaScriptModuleAssets>();
         services.AddMemoryCache();
         services.AddSingleton(service => new PersonalDatabase(
             Path.Combine(service.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "src", "Data"),
             service.GetRequiredService<IConfiguration>().GetConnectionString("Supabase"),
             service.GetRequiredService<IConfiguration>().GetValue<bool>("MobileDataApi:Enabled"),
             allowImplicitSqliteCreation: false));
+        services.AddHostedService<SupabaseBackupService>();
         services.AddSingleton<DatabaseInitializationService>();
         services.AddSingleton<AdminTechnicalStatusService>();
         services.AddScoped<MomentumGroves.Service.DrinkService>();
