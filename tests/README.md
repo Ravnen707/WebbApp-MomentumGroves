@@ -1,8 +1,9 @@
 # Tests
 
-Run the NUnit service and controller tests from the repository root.
+Use the .NET 10 SDK and run the commands below from the repository root. Start by building the solution.
 
 ```powershell
+dotnet build MomentumGroves.sln
 dotnet test tests/MomentumGroves.UnitTests
 ```
 
@@ -14,32 +15,35 @@ pwsh tests/MomentumGroves.PlaywrightTests/bin/Debug/net10.0/playwright.ps1 insta
 dotnet test tests/MomentumGroves.PlaywrightTests
 ```
 
-NUnit uses temporary SQLite fixtures. Playwright starts its own loopback web host on an available port with a temporary content root, SQLite databases, and a seeded ingredient. It runs in the Testing environment with the Supabase connection cleared. Both projects are included in the solution for discovery in Rider.
+NUnit uses temporary SQLite fixtures. .NET Playwright starts its own loopback web host on an available port with temporary SQLite databases, a seeded ingredient, and copies of the app's static assets. The Testing environment rejects PostgreSQL, uses ephemeral data protection, and suppresses automatic browser launch. Both projects are included in the solution for discovery in Rider.
 
-## k6 smoke test
+## Browser and smoke test host
 
-Start an isolated MomentumGroves instance with disposable SQLite data and no Supabase connection. The k6 and TypeScript projects default to `http://127.0.0.1:5070`. Set the `MOMENTUMGROVES_BASE_URL` environment variable if your isolated instance uses another URL.
+The TypeScript and k6 commands use Node.js 24 and the solution's Debug build. The runner starts the built app on an available loopback port, prepares disposable SQLite databases, and removes that workspace after the run. Set `DOTNET_HOST_PATH` to the .NET 10 executable if the shell resolves a different installation.
 
-Complete local database setup in the isolated instance and confirm the homepage shows “Your daily overview.” With the [k6 CLI installed](https://grafana.com/docs/k6/latest/set-up/install-k6/), run this from the repository root. One virtual user runs one iteration and checks the dashboard HTML, the PNG logo, and the response times.
+### k6 smoke test
+
+With the [k6 CLI installed](https://grafana.com/docs/k6/latest/set-up/install-k6/), run this from the repository root. One virtual user runs one iteration and checks the dashboard HTML and the PNG logo. The smoke script expects exactly two HTTP requests. It uses local response-time limits of 1,000 ms for the dashboard and 500 ms for the logo.
 
 ```powershell
-k6 run tests/MomentumGroves.K6Tests/Smoke/smoke.js
+node tests/run-isolated-web-tests.mjs k6
 ```
 
-The `k6` and `k6/http` imports are built into the k6 runtime. To launch the test from Rider, add a **Native Executable** configuration under **Run → Edit Configurations**. Select `k6.exe` as the executable, use `run tests/MomentumGroves.K6Tests/Smoke/smoke.js` as the program arguments, and set the working directory to the repository root. Select that configuration in the Run toolbar when you want to run the smoke test.
+The `k6` and `k6/http` imports are built into k6. If the k6 binary is outside your `PATH`, set `K6_EXECUTABLE` to its full path. In Rider, run the Node command with the repository root as the working directory.
 
 Keep smoke scenarios in `Smoke` and shared code in `Helper` as it becomes useful.
 
-## Playwright TypeScript
+### Playwright TypeScript
 
-Use the same isolated instance for browser testing. From the repository root, install the locked npm dependencies and Chromium.
+Install the locked npm dependencies and Chromium, then run the dashboard browser spec.
 
 ```powershell
 Set-Location tests/MomentumGroves.PlaywrightTypescriptTests
 npm ci
 npx playwright install chromium
+npm test
 ```
 
-Add your own `*.spec.ts` files under `Specs` and run `npm test` from the project directory. Put reusable browser actions in `Helper`.
+Add your own `*.spec.ts` files under `Specs`. Put reusable browser actions in `Helper`. The app database is disposable per run. Tests that add records should use unique data and clean up the records they create before other specs run.
 
 Rider's Solution view shows the files explicitly listed in the solution. Use the File System view to see newly created files automatically, or add them as solution items if you want them in the Solution view. Playwright discovers specs from disk.

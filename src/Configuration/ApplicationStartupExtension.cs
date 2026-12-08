@@ -8,9 +8,16 @@ internal static class ApplicationStartupExtension
     /// Initializes the configured PostgreSQL schema before the web host starts.
     /// </summary>
     /// <param name="app">The application whose database is initialized.</param>
+    /// <exception cref="InvalidOperationException">The Testing environment is configured to use PostgreSQL.</exception>
     internal static void InitializeApplicationDatabase(this WebApplication app)
     {
-        app.Services.GetRequiredService<PersonalDatabase>().InitializePostgres();
+        var database = app.Services.GetRequiredService<PersonalDatabase>();
+        if (app.Environment.IsEnvironment("Testing") && database.UsesPostgres)
+        {
+            throw new InvalidOperationException("The Testing environment requires local SQLite storage.");
+        }
+
+        database.InitializePostgres();
     }
 
     /// <summary>

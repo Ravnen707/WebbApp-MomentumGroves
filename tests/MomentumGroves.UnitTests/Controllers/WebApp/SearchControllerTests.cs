@@ -14,6 +14,24 @@ namespace MomentumGroves.Tests.Controllers;
 public sealed class SearchControllerTests : DatabaseServiceTests
 {
     /// <summary>
+    /// Clears the shared provider throttle before each independent search case.
+    /// </summary>
+    [SetUp]
+    public void SetUp()
+    {
+        DrinkSearchTestClock.SetLastSearch(DateTimeOffset.MinValue);
+    }
+
+    /// <summary>
+    /// Clears the provider timestamp so later fixtures do not inherit throttling.
+    /// </summary>
+    [TearDown]
+    public void TearDown()
+    {
+        DrinkSearchTestClock.SetLastSearch(DateTimeOffset.MinValue);
+    }
+
+    /// <summary>
     /// Checks that both search endpoints reject blank and out-of-range queries.
     /// </summary>
     /// <param name="query">The query submitted to both endpoints.</param>

@@ -105,6 +105,20 @@ public sealed class ProgramTests : DatabaseServiceTests
     }
 
     /// <summary>
+    /// Verifies that a Testing host rejects a PostgreSQL connection before initializing its schema.
+    /// </summary>
+    [Test]
+    public void Startup_TestingWithPostgres_RejectsConfiguration()
+    {
+        using var application = new StartupFactory(Environment.ContentRootPath,
+            "Host=127.0.0.1;Port=1;Database=unused_test;Username=unused_test;Timeout=1");
+
+        Assert.That(() => application.CreateClient(),
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("The Testing environment requires local SQLite storage."));
+        Assert.That(Directory.EnumerateFiles(DataPath("")), Is.Empty);
+    }
+
+    /// <summary>
     /// Verifies that each migration command returns its usage error before starting the website or touching a database.
     /// </summary>
     /// <param name="command">The migration command invoked without its required arguments.</param>
@@ -125,7 +139,8 @@ public sealed class ProgramTests : DatabaseServiceTests
     /// Starts the real application with local settings and a test transport.
     /// </summary>
     /// <param name="contentRoot">The temporary directory that contains all startup test data.</param>
-    private sealed class StartupFactory(string contentRoot) : WebApplicationFactory<PersonalDatabase>
+    /// <param name="connectionString">A test-only connection string used to check the startup guard.</param>
+    private sealed class StartupFactory(string contentRoot, string? connectionString = null) : WebApplicationFactory<PersonalDatabase>
     {
         /// <summary>
         /// Sets the environment before the entry point builds the host to suppress browser launch.
@@ -147,7 +162,7 @@ public sealed class ProgramTests : DatabaseServiceTests
             builder.UseContentRoot(contentRoot);
             builder.UseWebRoot(Path.Combine(contentRoot, "wwwroot"));
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["ConnectionStrings:Supabase"] = null, ["MobileSync:Port"] = null }));
+                new Dictionary<string, string?> { ["ConnectionStrings:Supabase"] = connectionString, ["MobileSync:Port"] = null }));
         }
     }
 }

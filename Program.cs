@@ -1,6 +1,7 @@
 using MomentumGroves.Data.TrainingImages;
 using MomentumGroves.Data;
 using MomentumGroves.Configuration;
+using Microsoft.AspNetCore.DataProtection;
 
 MomentumGroves.Helper.DotEnvLoader.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 var migrate = args.FirstOrDefault() == "migrate-sqlite";
@@ -13,6 +14,10 @@ if (migrate)
 }
 
 builder.Services.AddApplicationServices();
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+}
 
 var app = builder.Build();
 
