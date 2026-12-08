@@ -26,7 +26,7 @@ public sealed partial class MomentumDataService
     /// <param name="change">The stored programme ID, selected calendar date and desired state.</param>
     /// <param name="token">The token used to cancel the update.</param>
     /// <returns>The resulting completion and history maps.</returns>
-    /// <exception cref="ArgumentException">The request is incomplete or the programme no longer exists.</exception>
+    /// <exception cref="ArgumentException">The request is incomplete or the programme is outside the saved dashboard group.</exception>
     public Task<TrainingCompletionSnapshot> SetTrainingCompletionAsync(TrainingCompletionChange? change, CancellationToken token)
     {
         if (change?.ProgrammeId is not { } id || string.IsNullOrWhiteSpace(id) ||
@@ -44,13 +44,15 @@ public sealed partial class MomentumDataService
 
         return _repository.UpdateTrainingCompletionAsync((current, legacy, snapshot) =>
         {
-            var groups = (JsonArray)NormalizeTraining(current, legacy)["groups"]!;
-            var programme = groups.OfType<JsonObject>()
-                .SelectMany(group => (group["programmes"] as JsonArray ?? []).OfType<JsonObject>())
-                .FirstOrDefault(candidate => candidate["id"]?.ToString() == id);
+            var training = NormalizeTraining(current, legacy);
+            var dashboardGroupId = training["dashboardGroupId"];
+            var dashboardGroup = dashboardGroupId is null ? null : ((JsonArray)training["groups"]!).OfType<JsonObject>()
+                .FirstOrDefault(group => JsonNode.DeepEquals(group["id"], dashboardGroupId));
+            var programme = (dashboardGroup?["programmes"] as JsonArray)?.OfType<JsonObject>()
+                .FirstOrDefault(candidate => ProgrammeCompletionId(candidate["id"]) == id);
             if (programme is null)
             {
-                throw new ArgumentException("The programme is unavailable. Reload training programmes and try again.");
+                throw new ArgumentException("The programme is unavailable in the saved dashboard group. Reload and try again.");
             }
 
             var keys = snapshot.Done.Where(entry => IsCompletionTruthy(entry.Value) &&
@@ -94,6 +96,21 @@ public sealed partial class MomentumDataService
 
             return true;
         }, token);
+    }
+
+    /// <summary>
+    /// Reads the completion key identifier for a supported stored programme ID.
+    /// </summary>
+    /// <param name="id">The identifier in the training document.</param>
+    /// <returns>The nonblank text or nonzero numeric identifier, or null for unsupported values.</returns>
+    private static string? ProgrammeCompletionId(JsonNode? id)
+    {
+        return id?.GetValueKind() switch
+        {
+            JsonValueKind.String when !string.IsNullOrWhiteSpace(id.GetValue<string>()) => id.GetValue<string>(),
+            JsonValueKind.Number when id.GetValue<double>() != 0 => id.GetValue<double>().ToString(CultureInfo.InvariantCulture),
+            _ => null
+        };
     }
 
     /// <summary>

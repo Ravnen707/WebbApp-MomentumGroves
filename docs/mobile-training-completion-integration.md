@@ -43,7 +43,7 @@ Save argument and response examples
 { "status": "saved", "programmeId": "example-a-id", "completed": true, "weekStart": "2026-12-07" }
 ```
 
-Render the returned programmes in array order and use `programmeId` when saving. The array can be empty, including when no dashboard group is selected or the selected group contains no programmes with IDs.
+Render the returned programmes in array order and use `programmeId` when saving. A programme needs a nonblank string ID or a nonzero legacy numeric ID. The array can be empty when no dashboard group is selected or the selected group has no eligible programmes. Both web and mobile saves are limited to the currently saved dashboard group.
 
 An empty ID, null required value, or date outside years 0001–9999 returns `{"status":"invalid"}` when the request reaches the function. An ID that is absent from the currently saved dashboard group returns `{"status":"missing"}` on save. Reload the list after this response. Authentication failures, argument coercion errors and database failures can be transport errors. For an unconfirmed save, refresh the selected week before presenting or retrying the change.
 

@@ -1,5 +1,6 @@
 import {
     completedProgrammesThisWeek,
+    hasProgrammeCompletionId,
     readTrainingProgrammes,
     refreshTrainingCompletion,
     setProgrammeCompleted
@@ -207,9 +208,9 @@ function renderHomeWorkouts(date) {
     setText('#home-training-week', `Training week · ${formatDay(weekStart)} to ${formatDay(shift(weekStart, 6))}`);
     const completed = completedProgrammesThisWeek(date);
     const {groups, dashboardGroupId} = readTrainingProgrammes();
-    const dashboardGroup = groups.find(group => group && group.id === dashboardGroupId);
+    const dashboardGroup = dashboardGroupId == null ? null : groups.find(group => group?.id === dashboardGroupId);
     const programmes = Array.isArray(dashboardGroup?.programmes)
-        ? dashboardGroup.programmes.filter(programme => programme?.id) : [];
+        ? dashboardGroup.programmes.filter(hasProgrammeCompletionId) : [];
     setHTML('#home-workouts', programmes.map(programme => {
         const title = esc(programme.title || 'Training programme');
         return `<label class="workout-tile"><span class="workout-tile-copy"><strong>${title}</strong></span>

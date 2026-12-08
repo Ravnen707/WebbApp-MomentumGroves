@@ -13,7 +13,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
         SELECT g.value
         FROM training
         CROSS JOIN LATERAL jsonb_array_elements(document->'groups') WITH ORDINALITY AS g(value, sort_order)
-        WHERE g.value->'id' = document->'dashboardGroupId'
+        WHERE document->>'dashboardGroupId' IS NOT NULL AND g.value->'id' = document->'dashboardGroupId'
         ORDER BY g.sort_order
         LIMIT 1
     )
@@ -21,7 +21,11 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, momentum_groves, pg_temp AS $$
     FROM dashboard_group
     CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(dashboard_group.value->'programmes') = 'array'
         THEN dashboard_group.value->'programmes' ELSE '[]'::jsonb END) WITH ORDINALITY AS p(value, sort_order)
-    WHERE p.value->'id' NOT IN ('false'::jsonb, 'null'::jsonb, '0'::jsonb, '""'::jsonb)
+    WHERE CASE jsonb_typeof(p.value->'id')
+        WHEN 'string' THEN p.value->>'id' ~ '[^[:space:]]'
+        WHEN 'number' THEN (p.value->>'id')::numeric <> 0
+        ELSE false
+    END
 $$;
 
 DROP POLICY IF EXISTS mobile_training_completion_read ON appstate;
@@ -65,15 +69,20 @@ BEGIN
         WITH completed AS (
             SELECT DISTINCT substr(completion_key, 12) AS id
             FROM unnest(mobile_training_completion_keys(done, NULL, week_start)) AS keys(completion_key)
+        ), programmes AS (
+            SELECT p.programme, p.sort_order, CASE jsonb_typeof(p.programme->'id')
+                WHEN 'number' THEN trim_scale((p.programme->>'id')::numeric)::text
+                ELSE p.programme->>'id' END AS id
+            FROM mobile_dashboard_training_programmes() AS p
         )
         SELECT jsonb_build_object('status', 'ok', 'weekStart', to_char(week_start, 'YYYY-MM-DD'), 'programmes',
             coalesce(jsonb_agg(jsonb_build_object(
-                'programmeId', p.programme->>'id',
+                'programmeId', p.id,
                 'title', CASE WHEN p.programme->'title' NOT IN ('false'::jsonb, 'null'::jsonb, '0'::jsonb, '""'::jsonb)
                     THEN p.programme->>'title' ELSE 'Training programme' END,
                 'completed', completed.id IS NOT NULL) ORDER BY p.sort_order), '[]'::jsonb))
-        FROM mobile_dashboard_training_programmes() AS p
-        LEFT JOIN completed ON completed.id = p.programme->>'id'
+        FROM programmes AS p
+        LEFT JOIN completed ON completed.id = p.id
     );
 END
 $$;
@@ -92,7 +101,7 @@ DECLARE
     saved_utc text;
 BEGIN
     PERFORM mobile_require_account();
-    IF programme_id IS NULL OR programme_id = '' OR completed IS NULL
+    IF programme_id IS NULL OR programme_id !~ '[^[:space:]]' OR completed IS NULL
         OR selected_date IS NULL OR selected_date NOT BETWEEN DATE '0001-01-01' AND DATE '9999-12-31' THEN
         RETURN jsonb_build_object('status', 'invalid');
     END IF;
@@ -101,7 +110,9 @@ BEGIN
     -- It also serializes the first write when either appstate row is missing.
     LOCK TABLE appstate IN SHARE ROW EXCLUSIVE MODE;
     SELECT p.programme INTO programme FROM mobile_dashboard_training_programmes() AS p
-    WHERE p.programme->>'id' = programme_id
+    WHERE CASE jsonb_typeof(p.programme->'id')
+        WHEN 'number' THEN trim_scale((p.programme->>'id')::numeric)::text
+        ELSE p.programme->>'id' END = programme_id
     ORDER BY p.sort_order
     LIMIT 1;
     IF NOT FOUND THEN

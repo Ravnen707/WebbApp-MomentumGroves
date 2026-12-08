@@ -34,6 +34,11 @@ export function completedProgrammesThisWeek(date = localDate()) {
     return new Set(weeklyCompletionKeys(date).map(key => key.slice(11)));
 }
 
+export function hasProgrammeCompletionId(programme) {
+    const id = programme?.id;
+    return typeof id === 'string' ? id.trim().length > 0 : typeof id === 'number' && id !== 0;
+}
+
 async function loadCompletion(options) {
     const response = await fetch('/api/training/completion', {cache: 'no-store', ...options});
     if (!response.ok) {
